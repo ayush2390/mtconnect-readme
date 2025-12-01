@@ -1,7 +1,7 @@
 # 🚀 MTConnect C++ Agent
-A modern and extensible C++ implementation of the MTConnect standard, designed to act as the data-delivery backbone between industrial machines and client applications such as MES systems, dashboards, and analytics platforms. The agent collects data through adapters (SHDR, MQTT, JSON), normalizes it using Device XML definitions, and exposes it via HTTP in a highly structured format that aligns with the MTConnect specification.
+A modern and extensible C++ implementation of the MTConnect standard, designed to reliably collect machine data from diverse industrial devices and expose it in a consistent, structured format. The agent normalizes raw device signals, ensures compliance with the MTConnect standard, and makes the data accessible to client applications such as MES systems, monitoring dashboards, analytics platforms, or custom integrations.
 
-The MTConnect C++ Agent is battle-tested in real manufacturing environments and is the most widely deployed reference implementation of the MTConnect standard.
+The agent supports multiple industrial communication models (SHDR, JSON, MQTT), multiple devices, secure network transport, and pluggable data transformation logic, making it suitable for both small installations and large-scale production environments.
 
 ---
 
@@ -64,6 +64,7 @@ By handling multiple adapters, buffering high-frequency data, supporting secure 
 ---
 
 # 🧱 Architecture
+The agent transforms heterogeneous raw machine signals into structured, queryable MTConnect data streams. This architecture ensures consistent data modeling regardless of vendor or device type.
 
 ```
               +-------------------------+
@@ -87,9 +88,13 @@ By handling multiple adapters, buffering high-frequency data, supporting secure 
 Raw Machine Signals         Sensor/Device Messages
 ```
 
+This architecture is designed to be modular, allowing organizations to gradually expand their MTConnect ecosystem without reconfiguring existing systems.
+
 ---
 
 # ⚡ Quick Start
+
+This section helps developers get up and running with the agent in minutes.
 
 ### 1. Clone the Repository
 ```bash
@@ -129,9 +134,15 @@ Adapters {
 
 # 🛠 Installation
 
+The agent uses CMake + Conan for dependency management, making cross-platform builds consistent.
+
 ## Linux Build
+Install prerequisites:
 ```bash
 sudo apt-get install build-essential cmake libssl-dev libcurl4-openssl-dev
+```
+Build:
+```bash
 conan install . --build=missing
 cmake --preset conan-release
 cmake --build build-release
@@ -140,6 +151,8 @@ cmake --build build-release
 ---
 
 ## Windows Build
+- Install Visual Studio 2022
+- Install CMake + Conan
 ```powershell
 conan install . --build=missing
 cmake --preset conan-release
@@ -149,6 +162,7 @@ cmake --build build-release --config Release
 ---
 
 ## macOS Build
+macOS is ideal for development and prototyping.
 ```bash
 brew install cmake openssl conan
 conan install . --build=missing
@@ -160,13 +174,16 @@ cmake --build build-release
 
 # 🔧 Basic Configuration
 
-Every MTConnect Agent requires:
+The agent is controlled via two primary files:
 
 ### **1. Devices.xml**
-Defines machine structure, components, axes, and DataItems.
+Defines the machine structure, including components and DataItems.
+This file gives meaning to raw data received by adapters.
 
 ### **2. agent.cfg**
-Controls networking, buffers, adapters, services.
+Sets up communication ports, adapters, buffer sizes, logging, security, and optional features.
+
+A minimal configuration looks like:
 
 Example:
 ```
@@ -180,7 +197,28 @@ Buffersize = 131072
 
 # 🔧 Advanced Configuration
 
+## **Overview of Advanced Features**
+
+Some capabilities of the agent require additional setup or are only needed in more complex environments. These include:
+
+- connecting multiple devices to a single agent,
+- securing communication through TLS,
+- ingesting MQTT-based data sources,
+- applying custom logic using Ruby,
+- enabling optional services like asset ingestion, data transforms, or extended namespaces.
+
+The following sections explain when and why you would use these features, along with short examples.
+
 ## Multiple Adapters
+The agent supports gathering data from multiple devices at the same time. Each device communicates using its own adapter defined by a host and port.
+
+Use this when:
+
+- you want one agent instance to serve multiple machines,
+- you want to reduce infrastructure overhead,
+- machines are located on the same subnet or facility network.
+
+Example:
 ```
 Adapters {
   Mill1 { Host = 10.0.0.10 Port = 7878 }
@@ -189,9 +227,21 @@ Adapters {
 }
 ```
 
+Each entry represents one physical machine producing SHDR output.
+
 ---
 
 ## HTTP & TLS
+HTTP is the standard protocol for MTConnect clients to retrieve data.
+TLS (HTTPS) is optional but recommended when:
+
+- data crosses network boundaries,
+- sensitive operation data must be encrypted,
+- compliance or security policies require secure transport.
+
+TLS enables the agent to serve MTConnect data securely using certificates.
+
+Example configuration:
 ```
 TlsDefaults {
   PrivateKeyFile = server.key
@@ -200,9 +250,20 @@ TlsDefaults {
 }
 ```
 
+After configuration, the agent serves encrypted data over `https://`.
+
 ---
 
 ## MQTT
+The agent supports MQTT ingestion for devices or sensors that publish data to a broker instead of using SHDR.
+
+Use MQTT when:
+
+- working with IoT sensors, gateways, or PLCs,
+- devices already publish metrics to an MQTT broker,
+- you need a lightweight protocol for high-frequency data.
+
+The agent requires the broker address, topics, and connection details:
 ```
 Mqtt2Service {
   Host = tcp://broker:1883
@@ -211,18 +272,33 @@ Mqtt2Service {
 }
 ```
 
+Additional message mapping rules may be needed depending on your topic structure and payload format.
+
 ---
 
 ## Ruby Extensions
+Ruby extensions allow you to customize how data is processed by the agent before it is exposed to clients. These scripts can:
+
+- normalize vendor-specific data formats,
+- apply mathematical transformations (e.g., unit conversions),
+- filter or enrich incoming data,
+- modify assets or samples before buffering,
+- implement custom logic not present in the MTConnect standard.
+
+The agent loads Ruby scripts from a directory:
 ```
 RubyScriptPath = scripts
 ```
 
+You can then write Ruby code that hooks into processing events.
+
 ---
 
 # 📤 Sample Outputs
+Understanding what the agent returns helps developers build clients effectively.
 
 ### /probe
+Shows device structure:
 ```xml
 <Device id="dev1" name="CNC1">
   <Components>
@@ -232,14 +308,18 @@ RubyScriptPath = scripts
 ```
 
 ### /current
+Shows the latest sample for every data item.
 ```xml
 <Position dataItemId="X">12.345</Position>
 ```
 
 ### /sample
+Shows buffered time series data.
 ```xml
 <CuttingSpeed timestamp="...">3500</CuttingSpeed>
 ```
+
+These outputs comply with the MTConnect schema and can be validated using standard tools.
 
 ---
 
@@ -256,6 +336,8 @@ cppagent/
 └── web/
 ```
 
+This layout is designed to separate concerns and make contributions easier.
+
 ---
 
 # 🩺 Troubleshooting
@@ -270,6 +352,9 @@ cppagent/
 ---
 
 # 🤝 Contributing
+We welcome all contributions to the agent, from bug fixes to documentation improvements.
+
+This repository typically follows GitHub Flow:
 
 1. Fork the repository  
 2. Create a feature branch  
