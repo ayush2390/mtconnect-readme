@@ -292,6 +292,47 @@ RubyScriptPath = scripts
 
 You can then write Ruby code that hooks into processing events.
 
+## SHDR (Serial Hierarchical Data Representation)
+
+### What SHDR Is
+SHDR is the original MTConnect-defined line-based protocol for transmitting machine state and data items. It streams information as timestamped key-value pairs over a plain TCP connection. It is simple, deterministic, and extremely reliable — which is why it continues to be the standard for CNC machine adapters.
+
+Example SHDR line:
+```
+2025-05-01T10:24:31.123Z|Xpos|12.345
+```
+### Why SHDR Exists
+
+- CNC controls and legacy equipment often cannot speak MQTT/JSON directly.
+- SHDR provides a low-overhead, real-time stream that adapters can implement with minimal dependencies.
+- It was intentionally created by MTConnect to ensure interoperability across machine vendors.
+
+### When to Use SHDR
+Choose SHDR if:
+- you are connecting to Fanuc, Mazak, Okuma, Haas, etc.
+- you need deterministic, line-based real-time updates
+- you are using existing MTConnect adapters shipped with machine vendors
+
+### Alternatives
+
+| Protocol | Best for | Notes |
+|-------|--------|----------|
+| SHDR | CNC & legacy equipment | Most common MTConnect adapter input |
+| MQTT | IoT sensors, PLC networks, mixed devices | Requires broker & topic mapping |
+| JSON | Modern controllers or software-only adapters | Human-readable, flexible format |
+
+### Documentation & Reference
+
+- MTConnect Adapters: [https://github.com/mtconnect/adapter](https://github.com/mtconnect/adapter)
+
+### Why SHDR Is a One-Off
+Unlike MQTT or JSON, SHDR is not a general IoT messaging protocol. It only exists in MTConnect ecosystems and is purpose-built for CNC-level real-time telemetry. It remains widely deployed but many modern environments now run blended architectures:
+
+```
+CNC → SHDR → Agent
+IoT Sensor → MQTT → Agent
+Software Device → JSON → Agent
+```
 ---
 
 # 📤 Sample Outputs
